@@ -1,1 +1,16 @@
 /.venv
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local secrets and databases
+.env
+*.db
+instance/
+
+# Node and generated output
+node_modules/
+build/
+.DS_Store
