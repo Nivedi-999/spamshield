@@ -240,12 +240,8 @@ const EmailDetail = () => {
                 </Typography>
               </Box>
               
-              {email.is_phishing && email.analysis_result && (
+               {email.is_phishing && email.analysis_result && (
                 <Box>
-                  <Divider sx={{ my: 2 }} />
-                  <Typography variant="subtitle2" gutterBottom>
-                    Key Indicators:
-                  </Typography>
                   
                   <List dense>
                     {email.analysis_result.ai_analysis?.key_indicators?.map((indicator, index) => (
@@ -386,4 +382,4 @@ const EmailDetail = () => {
   );
 };
 
-export default EmailDetail; 
+export default EmailDetail;

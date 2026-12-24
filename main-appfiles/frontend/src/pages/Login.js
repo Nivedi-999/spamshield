@@ -176,7 +176,7 @@ const Login = () => {
                   </Box>
                   
                   <Typography variant="h5" align="center" gutterBottom sx={{ fontWeight: 600 }}>
-                    Welcome!!
+                    Welcome
                   </Typography>
                   
                   <Typography variant="body1" color="text.secondary" align="center" sx={{ mb: 4 }}>
