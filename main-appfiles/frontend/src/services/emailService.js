@@ -7,13 +7,40 @@ const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 // GET EMAILS
 export const getEmails = async (page = 1, perPage = 20, filters = {}) => {
   try {
-    const params = new URLSearchParams({
-      page,
-      per_page: perPage,
-      ...Object.fromEntries(
-        Object.entries(filters).filter(([_, v]) => v != null && v !== '')
-      )
-    });
+    const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+    const add = (key, value) => {
+      if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+    };
+
+    add('query', filters.query || filters.searchTerm);
+    const status = filters.phishingStatus && filters.phishingStatus !== 'all'
+      ? filters.phishingStatus
+      : filters.status;
+    add('status', status);
+    add('from', filters.sender?.trim());
+    add('recipient', filters.recipient?.trim());
+    const localDate = (date) => date && [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0')
+    ].join('-');
+    add('date_from', localDate(filters.dateFrom));
+    add('date_to', localDate(filters.dateTo));
+    add('detection_method', filters.detectionMethod && filters.detectionMethod !== 'all'
+      ? filters.detectionMethod
+      : undefined);
+    if (filters.hasAttachment && filters.hasAttachment !== 'all') {
+      add('has_attachment', filters.hasAttachment === 'yes');
+    }
+    if (Array.isArray(filters.phishingScoreRange) &&
+        (filters.phishingScoreRange[0] !== 0 || filters.phishingScoreRange[1] !== 100)) {
+      add('min_score', filters.phishingScoreRange[0]);
+      add('max_score', filters.phishingScoreRange[1]);
+    }
+    const tags = Array.isArray(filters.tags) && filters.tags.length
+      ? filters.tags
+      : (filters.tag ? [filters.tag] : []);
+    tags.forEach((tag) => params.append('tag', tag.toLowerCase()));
 
     const response = await axios.get(`${API_URL}/emails/?${params}`);
     return response.data;

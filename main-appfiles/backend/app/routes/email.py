@@ -31,15 +31,17 @@ def get_emails():
 
     sender_filter = request.args.get('from', None)
     subject_filter = request.args.get('subject', None)
-    date_from = request.args.get('date_from', None)
-    date_to = request.args.get('date_to', None)
+    date_from_raw = request.args.get('date_from', None)
+    date_to_raw = request.args.get('date_to', None)
+    min_score = request.args.get('min_score', type=float)
+    max_score = request.args.get('max_score', type=float)
     status = request.args.get('status', None)
     detection_method = request.args.get('detection_method', None)
     has_attachment = request.args.get('has_attachment', None)
     if has_attachment is not None:
         has_attachment = has_attachment.lower() == 'true'
 
-    tag_filter = request.args.get('tag', None)
+    tag_filters = [tag.strip().lower() for tag in request.args.getlist('tag') if tag.strip()]
 
     query = Email.query.filter_by(user_id=current_user.id)
 
@@ -50,10 +52,20 @@ def get_emails():
         query = query.filter(Email.sender.ilike(f"%{sender_filter}%"))
     if subject_filter:
         query = query.filter(Email.subject.ilike(f"%{subject_filter}%"))
+    try:
+        date_from = datetime.strptime(date_from_raw, '%Y-%m-%d') if date_from_raw else None
+        date_to = datetime.strptime(date_to_raw, '%Y-%m-%d') if date_to_raw else None
+    except ValueError:
+        return jsonify({'error': 'Dates must use YYYY-MM-DD format'}), 400
     if date_from:
         query = query.filter(Email.received_date >= date_from)
     if date_to:
-        query = query.filter(Email.received_date <= date_to)
+        query = query.filter(Email.received_date < date_to + timedelta(days=1))
+
+    if min_score is not None:
+        query = query.filter(Email.phishing_score >= min_score)
+    if max_score is not None:
+        query = query.filter(Email.phishing_score <= max_score)
 
     if status:
         status = status.lower()
@@ -67,14 +79,17 @@ def get_emails():
     if has_attachment is not None:
         query = query.filter_by(has_attachment=has_attachment)
 
-    if tag_filter:
+    if tag_filters:
         query = query.join(
             SenderTag,
             and_(
                 SenderTag.sender_email == Email.sender,
                 SenderTag.user_id == current_user.id
             )
-        ).filter(SenderTag.tag == tag_filter)
+        ).filter(SenderTag.tag.in_(tag_filters))
+
+    if request.args.get('recipient'):
+        query = query.filter(Email.recipient.ilike(f"%{request.args['recipient'].strip()}%"))
 
     keywords = search_term.split() if search_term else []
     if keywords:
@@ -83,6 +98,7 @@ def get_emails():
                 or_(
                     Email.subject.ilike(f"%{word}%"),
                     Email.sender.ilike(f"%{word}%"),
+                    Email.recipient.ilike(f"%{word}%"),
                     Email.body_text.ilike(f"%{word}%"),
                     Email.body_html.ilike(f"%{word}%")
                 ) for word in keywords

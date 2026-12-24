@@ -31,23 +31,21 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 const AdvancedSearch = ({ onSearch }) => {
   const [expanded, setExpanded] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState({
-    phishingStatus: 'all', // 'all', 'phishing', 'safe', 'suspicious'
+  const emptyFilters = {
+    phishingStatus: 'all',
     dateFrom: null,
     dateTo: null,
     sender: '',
     recipient: '',
     phishingScoreRange: [0, 100],
-    detectionMethod: 'all', // 'all', 'ml', 'rules', 'ai'
+    detectionMethod: 'all',
     hasAttachment: 'all', // 'all', 'yes', 'no'
     tags: []
-  });
+  };
+  const [filters, setFilters] = useState(emptyFilters);
 
-  // Sample tags for autocomplete
-  const availableTags = [
-    'Important', 'Urgent', 'Work', 'Personal', 'Financial', 
-    'Social Media', 'Shopping', 'Travel', 'Suspicious', 'Reviewed'
-  ];
+  // Use the sender tags supported by the backend.
+  const availableTags = ['important', 'urgent', 'casual', 'no-reply'];
 
   const handleToggleExpand = () => {
     setExpanded(!expanded);
@@ -70,43 +68,28 @@ const AdvancedSearch = ({ onSearch }) => {
 
   const handleClearFilters = () => {
     setSearchTerm('');
-    setFilters({
-      phishingStatus: 'all',
-      dateFrom: null,
-      dateTo: null,
-      sender: '',
-      recipient: '',
-      phishingScoreRange: [0, 100],
-      detectionMethod: 'all',
-      hasAttachment: 'all',
-      tags: []
-    });
+    setFilters(emptyFilters);
+    onSearch({});
   };
 
   const handleSearch = () => {
-  // Avoid fetching all when nothing is set
-  if (
-    !searchTerm.trim() &&
-    Object.values(filters).every(
-      v =>
-        v === 'all' ||
-        v === null ||
-        (Array.isArray(v) && !v.length) ||
-        (Array.isArray(v) && v[0] === 0 && v[1] === 100)
-    )
-  ) {
-    return; // Or alert('Enter a search term or filter');
-  }
+    const hasScoreFilter = filters.phishingScoreRange[0] !== 0 || filters.phishingScoreRange[1] !== 100;
+    const hasActiveFilters = Boolean(
+      searchTerm.trim() ||
+      filters.phishingStatus !== 'all' ||
+      filters.dateFrom || filters.dateTo || filters.sender.trim() ||
+      filters.recipient.trim() || hasScoreFilter ||
+      filters.detectionMethod !== 'all' || filters.hasAttachment !== 'all' ||
+      filters.tags.length
+    );
 
-  // Combine search term and filters
-  const searchParams = {
-    ...filters,
-    query: searchTerm   // 🔹 changed from "searchTerm"
+    if (!hasActiveFilters) {
+      onSearch({});
+      return;
+    }
+
+    onSearch({ ...filters, query: searchTerm.trim() });
   };
-
-  // Call the parent component's search handler
-  onSearch(searchParams);
-};
 
   return (
     <Paper elevation={3} sx={{ mb: 4, p: 2, borderRadius: 2 }}>
@@ -118,6 +101,9 @@ const AdvancedSearch = ({ onSearch }) => {
           placeholder="Search emails by subject, sender, or content..."
           value={searchTerm}
           onChange={handleSearchTermChange}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') handleSearch();
+          }}
           InputProps={{
             startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
           }}
@@ -156,7 +142,6 @@ const AdvancedSearch = ({ onSearch }) => {
                 <MenuItem value="all">All</MenuItem>
                 <MenuItem value="phishing">Phishing</MenuItem>
                 <MenuItem value="safe">Safe</MenuItem>
-                <MenuItem value="suspicious">Suspicious</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -171,8 +156,9 @@ const AdvancedSearch = ({ onSearch }) => {
               >
                 <MenuItem value="all">All Methods</MenuItem>
                 <MenuItem value="ml">Machine Learning</MenuItem>
-                <MenuItem value="rules">Rule-based</MenuItem>
                 <MenuItem value="ai">AI Analysis</MenuItem>
+                <MenuItem value="ai_override">AI Override</MenuItem>
+                <MenuItem value="ensemble">Ensemble</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -276,7 +262,7 @@ const AdvancedSearch = ({ onSearch }) => {
                 <TextField
                   {...params}
                   variant="outlined"
-                  label="Tags"
+                  label="Sender tags"
                   placeholder="Select tags..."
                 />
               )}
@@ -308,4 +294,4 @@ const AdvancedSearch = ({ onSearch }) => {
   );
 };
 
-export default AdvancedSearch; 
+export default AdvancedSearch;
